@@ -1,0 +1,40 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+deploy/dev-db/secrets/
+DEPLOY_PRIVATE.md
+specs/*/tasks.md
+
+# Local data and generated documents
+data/
+uploads/
+backups/
+*.log
+*.sqlite3
+
+# Assistant local settings and memory
+.claude/settings.local.json
+.codex/
+
+# Editor and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

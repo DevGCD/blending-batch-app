@@ -1,0 +1,29 @@
+%% App_Web Blending - Sequence: formula preview (informational simulation)
+%% Version: 2.0 | Date: 2026-11-17 | Owner: Blending Supervisor
+sequenceDiagram
+    autonumber
+    actor S as Blending Supervisor
+    participant UI as Mobile PWA
+    participant FORM as Formula Service
+    participant CALC as Calculation Engine
+    participant DB as PostgreSQL
+
+    S->>UI: Search product
+    UI->>FORM: GET /formulas?search=
+    FORM->>DB: Query active formulas
+    DB-->>FORM: Matches
+    FORM-->>UI: Product list
+    S->>UI: Select product, sizing mode and value
+    S->>UI: Enter actual proof per alcohol (optional, defaults to formula proof)
+    UI->>CALC: POST /calculate (formula version, inputs)
+    CALC->>CALC: PG per alcohol fixed, WG = PG / (actual proof / 100)
+    CALC->>CALC: Non-alcoholic qty = use x batch WG (LB items to gal with catalog factor)
+    CALC->>CALC: Water = W - alcohols WG - non-alcoholic gal
+    CALC->>CALC: Preview only: split water 98 % now + 2 % reserved for proof adjustment
+    CALC-->>UI: Quantities, totals, expected loss
+    UI-->>S: Preview marked "PRELIMINARY - NOT A BATCH RECORD"
+    Note over UI,DB: Nothing is stored. No batch number is consumed.
+    opt Supervisor decides to proceed
+        S->>UI: "Create batch from this preview"
+        Note over UI: Continues in sequence 06
+    end

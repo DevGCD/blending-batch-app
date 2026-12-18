@@ -1,0 +1,41 @@
+%% App_Web Blending - Sequence: passwordless login (magic link)
+%% Version: 1.6 | Date: 2026-11-20 | Owner: Blending Supervisor
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as Web / PWA
+    participant AUTH as Auth Service
+    participant DB as PostgreSQL
+    participant NOTI as Notification Service
+    participant MAIL as n8n + EWS
+
+    U->>UI: Enter company email
+    UI->>AUTH: POST /auth/request-link
+    AUTH->>DB: Is email an active registered user?
+    alt Registered and not rate-limited
+        AUTH->>DB: Store SHA-256 hash of single-use token, expires in 15 min
+        AUTH->>NOTI: Send sign-in email
+        NOTI->>MAIL: Webhook with recipient + link
+        MAIL-->>U: Email with sign-in link
+    else Unknown email or rate-limited
+        AUTH->>AUTH: Do nothing, log attempt
+    end
+    AUTH-->>UI: Same neutral message in both cases
+    U->>UI: Open link
+    UI-->>U: Landing page with "Sign in" button (GET does not consume token)
+    U->>UI: Click "Sign in"
+    UI->>AUTH: POST /auth/verify (token)
+    AUTH->>DB: Validate hash, not used, not expired
+    alt Valid
+        AUTH->>DB: Mark token used, create session
+        AUTH-->>UI: Secure HttpOnly session cookie
+        UI-->>U: Home screen by role
+    else Invalid / expired
+        AUTH-->>UI: Error, offer new link
+    end
+    opt ADMIN / SUPERVISOR / FORMULA_ADMIN / RELEASE_APPROVER after 1 h of inactivity
+        UI-->>U: Screen locked, enter PIN
+        U->>UI: PIN
+        UI->>AUTH: POST /auth/unlock (PIN)
+        AUTH-->>UI: Unlocked (5 wrong attempts: session closed, new link required)
+    end

@@ -1,0 +1,78 @@
+%% App_Web Blending - Logical data model (part C - additions, measurements and attachments)
+%% Version: 2.5 | Date: 2026-11-17 | Owner: Blending Supervisor
+erDiagram
+    BATCH ||--|{ BATCH_ALCOHOL : plans
+    BATCH ||--o{ BATCH_LINE : plans
+    BATCH ||--o{ ADDITION_EVENT : records
+    ADDITION_EVENT }o--o| BATCH_ALCOHOL : "adds alcohol"
+    ADDITION_EVENT }o--o| BATCH_LINE : "adds ingredient"
+    BATCH_ALCOHOL }o--|| FORMULA_ALCOHOL : "line of"
+    BATCH_LINE }o--|| FORMULA_INGREDIENT : "line of"
+    BATCH ||--o{ MEASUREMENT : has
+    BATCH ||--o{ ATTACHMENT : has
+    MEASUREMENT ||--o| ATTACHMENT : "evidenced by"
+
+    BATCH_ALCOHOL {
+        uuid id PK
+        uuid batch_id FK
+        uuid formula_alcohol_id FK
+        decimal actual_proof
+        decimal calc_proof_gallons
+        decimal calc_wine_gallons
+        decimal actual_wine_gallons "sum of events"
+    }
+    BATCH_LINE {
+        uuid id PK
+        uuid batch_id FK
+        uuid formula_ingredient_id FK
+        decimal calc_qty
+        decimal actual_qty "sum of events"
+        string unit
+    }
+    ADDITION_EVENT {
+        uuid id PK
+        uuid batch_id FK
+        string ingredient "alcohol, line or correction diluent"
+        decimal qty
+        string unit
+        decimal actual_proof "alcohols only"
+        bool is_corrective
+        datetime added_at
+        uuid user_id FK
+        string note "optional"
+    }
+    MEASUREMENT {
+        uuid id PK
+        uuid batch_id FK
+        string kind "DENSITY_SG | ABV_PROOF | ABV_FULL | BRIX | PH"
+        string value_source "PHOTO_VERIFIED | MANUAL_PHOTO_ILLEGIBLE | ASSISTED"
+        string manual_note
+        decimal abv_pct
+        decimal proof
+        decimal density_g_cm3
+        decimal specific_gravity
+        decimal brix
+        decimal ph
+        decimal temp_f
+        datetime measured_at
+        uuid attachment_id FK
+        string spec_status "IN | OUT | NO_SPEC"
+        string status "ACCEPTED | REJECTED | INVALIDATED"
+        uuid recorded_by FK
+        string corrective_action
+    }
+    ATTACHMENT {
+        uuid id PK
+        uuid batch_id FK
+        string kind "PHOTO | TASTING_FORM | TASTING_FORM_SIGNED | PDF | OTHER"
+        bool added_after_close
+        uuid uploaded_by FK
+        string file_name "BATCH_type_yyyymmdd-hhmmss_uuid8.ext"
+        string storage_item_id "Graph drive item id"
+        string storage_url
+        string sha256
+        int size_bytes
+        string mime_type
+        int version "1, 2... (e.g. TastingForm_v2)"
+        datetime uploaded_at
+    }

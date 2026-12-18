@@ -1,0 +1,35 @@
+%% App_Web Blending - Sequence: Master Distiller tasting form and attachments after closing
+%% Version: 2.5 | Date: 2026-11-17 | Owner: Blending Supervisor
+sequenceDiagram
+    autonumber
+    actor S as Blending Supervisor
+    participant UI as Web / PWA
+    participant BATCH as Batch Service
+    participant DOC as Document Generator
+    participant STO as Storage Adapter
+    participant OD as OneDrive (Graph)
+    actor MD as Master Distiller
+
+    S->>UI: "Generate tasting form" on batch page (status IN_PROGRESS or later)
+    UI->>BATCH: POST /batches/{id}/tasting-form
+    BATCH->>DOC: Fill template: product, date, alcohol type, tank, WG, target proof, PG, batch #, INV #, DMA reading, QR
+    DOC->>STO: Upload PRODUCT-A-0343_TastingForm.pdf (if it exists: new version _v2, _v3..., never overwritten)
+    STO->>OD: PUT batch folder
+    DOC-->>UI: PDF ready to print
+    S->>MD: Hand over printed form with sample
+    MD-->>S: Signed form (sensory analysis, score, Approved By)
+    S->>UI: Record decision + PIN (note mandatory if Rejected)
+    UI->>BATCH: Store decision with current content version
+    Note over BATCH: Any later change to the product makes it STALE (FR-REL-02 AC3)
+    alt Batch still open
+        S->>UI: Scan QR or open batch, attach photo / PDF
+        UI->>BATCH: POST attachment (kind = TASTING_FORM_SIGNED)
+        Note over BATCH: Included in Complete PDF at closing
+    else Batch already CLOSED
+        S->>UI: Scan QR or open batch, "Attach file"
+        UI->>BATCH: POST /batches/{id}/attachments
+        BATCH->>BATCH: Status stays CLOSED, no PDF regeneration, no email
+        BATCH->>STO: Upload to attachments/PRODUCT-A-0343_TASTING-FORM_20261110-143012_9f2c1a7b.pdf
+        STO->>OD: PUT file
+        BATCH-->>UI: File listed on batch page (type, user, date)
+    end

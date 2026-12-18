@@ -1,0 +1,27 @@
+%% App_Web Blending - Batch lifecycle (state diagram)
+%% Version: 2.3 | Date: 2026-11-11 | Owner: Blending Supervisor
+stateDiagram-v2
+    [*] --> DRAFT: Create batch (number assigned)
+    DRAFT --> IN_PROGRESS: First addition recorded
+    DRAFT --> CANCELLED: Cancel with reason
+    IN_PROGRESS --> IN_PROGRESS: More additions / INV data / measurements
+    IN_PROGRESS --> CANCELLED: Cancel with reason
+    IN_PROGRESS --> READY_TO_CLOSE: All mandatory items complete
+    READY_TO_CLOSE --> IN_PROGRESS: Data edited
+    READY_TO_CLOSE --> CANCELLED: Cancel with reason
+    READY_TO_CLOSE --> CLOSED: Signed with PIN, snapshot frozen (PDFs and email by the worker)
+    CLOSED --> CLOSED: Attach file (append-only, no PDF regeneration)
+    CLOSED --> REOPENED: Reopen with mandatory reason (release suspended, FR-REL-05)
+    REOPENED --> CLOSED: Re-sign, PDFs regenerated as Rev 1, 2...
+    CANCELLED --> [*]
+    CLOSED --> [*]
+    note right of CANCELLED
+        Number is never reused
+    end note
+    note right of CLOSED
+        Data of the revision read-only.
+        Documents PENDING, then COMPLETE or FAILED.
+        OK to pack only with documents COMPLETE.
+        attachments can be added.
+        Release tracked separately (diagram 12)
+    end note

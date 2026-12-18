@@ -1,0 +1,24 @@
+%% App_Web Blending - Current (AS-IS) manual process
+%% Version: 1.0 | Date: 2026-11-09 | Owner: Blending Supervisor
+flowchart TD
+    A([Planning informs cases to produce]) --> B[Search formula in Excel folder]
+    B --> C[Calculate quantities by hand<br/>in Excel per batch]
+    C --> D[Execute blending in tank<br/>alcohols, water, sugars, flavors]
+    D --> E[Fill Batching Record OP-013]
+    E --> F[Enter batch in the inventory system]
+    F --> G[Copy INV batch #, WG and tank<br/>into Log_Batch OP-004]
+    G --> H[Measure in density meter<br/>/ alcohol analyzer, Brix, pH]
+    H --> I[Take photos with phone]
+    I --> J[Type ABV, Density, SG into Specs]
+    J --> K[Print documents and attach photos]
+    K --> L[Sign on paper]
+    L --> M[Print 2 copies]
+    M --> N1[Copy to Production]
+    M --> N2[Copy to Quality]
+    N1 --> O([Paper archive])
+    N2 --> O
+
+    E -. "Pain: typos force reprints" .-> P1{{Rework}}
+    I -. "Pain: photos not attached" .-> P2{{Missing evidence}}
+    O -. "Pain: lost documents,<br/>~10 min per traceability search" .-> P3{{Slow lookup}}
+    B -. "Pain: no internal batch<br/>consecutive control" .-> P4{{Numbering errors}}

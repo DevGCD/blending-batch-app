@@ -1,0 +1,86 @@
+%% App_Web Blending - Logical data model (part A - formula catalog)
+%% Version: 2.2 | Date: 2026-11-17 | Owner: Blending Supervisor
+erDiagram
+    PRODUCT ||--|{ FORMULA_VERSION : "has versions"
+    PRODUCT }o--|| LOSS_CATEGORY : "uses one"
+    PRODUCT ||--o{ SPEC_VERSION : "may define"
+    FORMULA_VERSION ||--|{ FORMULA_ALCOHOL : "contains (max 3)"
+    FORMULA_VERSION ||--o{ FORMULA_INGREDIENT : "contains (all lines above water)"
+    FORMULA_ALCOHOL }o--|| ALCOHOL_MATERIAL : "catalog item"
+    FORMULA_INGREDIENT }o--o| SOLID_MATERIAL : "gal per UOM (LB items)"
+
+    PRODUCT {
+        uuid id PK
+        string item_id UK "e.g. 666VODKA-750x6-80P"
+        string name
+        string code UK "consecutive prefix, e.g. PRODUCT-A"
+        string customer
+        string process "CASK | REGULAR | FORMULA"
+        string filtration "NONE | CHILL | CARTUCHO_CHILL | PADS | CARTUCHO | BAG"
+        string internal_spirit "RYE | BOURBON | VODKA | GIN ... (tasting form)"
+        uuid loss_category_id FK
+        int next_internal_number
+        bool active
+    }
+    LOSS_CATEGORY {
+        uuid id PK
+        string name "Transfer | Chill | CF + Cartridge | PADs | Cartridge | Bag"
+        decimal loss_pct "1.0 | 3.0 | 4.0 | 2.5 | 1.5 | 2.0"
+        int version
+    }
+    SPEC_VERSION {
+        uuid id PK
+        uuid product_id FK
+        int version
+        string parameter "ABV | SG | DENSITY | PH | BRIX"
+        decimal target
+        decimal low
+        decimal high
+        bool is_acceptance_criterion
+    }
+    FORMULA_VERSION {
+        uuid id PK
+        uuid product_id FK
+        int version
+        int rev_no "Rev. No. of the template"
+        date rev_date
+        decimal target_proof
+        string alcohol_method "TARGET_SHARE | FIXED_VOLUME (Product A only)"
+        string water_mode "NONE | BALANCE | FIXED"
+        string template "STANDARD_2026 | LEGACY"
+        string status "ACTIVE | SUPERSEDED"
+        string source_file
+        string source_sha256
+    }
+    FORMULA_ALCOHOL {
+        uuid id PK
+        uuid formula_version_id FK
+        uuid alcohol_material_id FK
+        decimal formula_proof
+        decimal usage_share "share of target PG, sum = 1"
+    }
+    FORMULA_INGREDIENT {
+        uuid id PK
+        uuid formula_version_id FK
+        uuid solid_material_id FK "LB items only"
+        string item_id
+        string description
+        string uom "GAL | LB"
+        decimal use_per_wg "qty = use x W"
+        decimal gal_per_uom "1 for GAL, catalog value for LB"
+        bool is_water
+        bool is_correction_diluent
+    }
+    ALCOHOL_MATERIAL {
+        uuid id PK
+        string code UK "e.g. GNS6x190-USGAL"
+        string standard_name
+        string type "GNS | Bourbon | Rye | Brandy ..."
+        decimal nominal_proof
+    }
+    SOLID_MATERIAL {
+        uuid id PK
+        string code UK "e.g. RMXXXX-DEXTROSE"
+        string description
+        decimal gal_per_uom "sugar 0.0755, carbon 0"
+    }

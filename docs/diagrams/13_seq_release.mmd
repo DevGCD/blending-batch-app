@@ -1,0 +1,37 @@
+%% App_Web Blending - Sequence: release (Master Distiller decision and OK to pack)
+%% Version: 2.3 | Date: 2026-11-11 | Owner: Blending Supervisor
+sequenceDiagram
+    autonumber
+    actor S as Blending Supervisor
+    participant UI as Web / PWA
+    participant REL as Release Service
+    participant AUD as Audit Log
+    participant DOC as Document Generator
+    participant STO as Storage Adapter
+    participant NOTI as Notification Service
+    actor BM as Bottling Manager
+    actor PQ as Production + Quality
+
+    S->>UI: Record Master Distiller decision + signed form + PIN
+    UI->>REL: POST /batches/{id}/release/master-distiller
+    REL->>AUD: Log decision (user, time, value, batch revision)
+    alt Decision Rejected
+        REL->>REL: Release REJECTED (applied when documentation is CLOSED)
+        REL->>NOTI: Release rejected event
+        NOTI-->>PQ: Email with reason and link
+    else Decision Approved
+        S->>UI: Approve OK to pack + PIN (documentation CLOSED, documents COMPLETE)
+        UI->>REL: POST /batches/{id}/release/approve
+        REL->>AUD: Log approval
+        REL->>NOTI: OK to pack requested
+        NOTI-->>BM: Email with link to batch
+        BM->>UI: Give endorsement + PIN
+        UI->>REL: POST /batches/{id}/release/endorse
+        REL->>REL: Check endorser differs from approver
+        REL->>AUD: Log endorsement
+        REL->>REL: Release APPROVED
+        REL->>DOC: Render BATCH_Release.pdf
+        DOC->>STO: Upload to batch folder (closed documents untouched)
+        REL->>NOTI: Release approved event
+        NOTI-->>PQ: Email: OK to pack
+    end

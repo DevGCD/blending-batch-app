@@ -1,0 +1,92 @@
+%% App_Web Blending - Component diagram (UML-style, Mermaid flowchart)
+%% Version: 2.1 | Date: 2026-11-20 | Owner: Blending Supervisor
+%% Modular monolith, hexagonal approach: modules depend on ports; adapters implement them.
+flowchart LR
+    subgraph Clients["Clients (browser / PWA)"]
+        UI1["[component]<br/>Desktop Web UI"]
+        UI2["[component]<br/>Mobile PWA<br/>camera capture"]
+    end
+
+    subgraph SERVER["Server (Docker Compose)"]
+        RP["[component]<br/>Reverse Proxy<br/>HTTPS / TLS"]
+        subgraph API["Backend API (modular monolith)"]
+            WEB["[adapter - inbound]<br/>Web API<br/>HTTP routes"]
+            subgraph MODULES["Modules: domain and use cases"]
+                AUTH["[component]<br/>Auth Service<br/>magic link + sessions"]
+                FORM["[component]<br/>Formula Service<br/>catalog, versions, import"]
+                CALC["[component]<br/>Calculation Engine<br/>PG / WG / factors"]
+                BATCH["[component]<br/>Batch Service<br/>lifecycle, numbering"]
+                MEAS["[component]<br/>Measurement Service<br/>values, photos, specs"]
+                DOC["[component]<br/>Document Generator<br/>HTML to PDF"]
+                REP["[component]<br/>Reporting Service"]
+                REL["[component]<br/>Release Service<br/>MD decision, OK to pack"]
+                AUD["[component]<br/>Audit Log<br/>append-only"]
+                NOTI["[component]<br/>Notification Service"]
+            end
+            subgraph PORTS["Ports: interfaces owned by the modules"]
+                P_REPO["[port]<br/>Repositories"]
+                P_STO["[port]<br/>Storage"]
+                P_MAIL["[port]<br/>Mail"]
+            end
+            subgraph ADAPTERS["Adapters - outbound"]
+                A_DB["[adapter]<br/>PostgreSQL repositories<br/>incl. outbox"]
+                A_STO["[adapter]<br/>Storage adapter<br/>OneDrive now, SharePoint later<br/>temporary server storage until IT authorizes"]
+                A_MAIL["[adapter]<br/>Mail adapter<br/>n8n webhook client"]
+            end
+        end
+        WK["[component]<br/>Worker<br/>outbox jobs with retries"]
+        DB[("PostgreSQL<br/>incl. outbox table")]
+        N8N["[component]<br/>n8n<br/>existing EWS mail workflow"]
+        BK["[component]<br/>Backup job"]
+    end
+
+    subgraph External["External systems"]
+        OD[("OneDrive / SharePoint<br/>via Microsoft Graph<br/>Entra app: PENDING IT authorization")]
+        EWS["Company mail<br/>EWS"]
+        INV["the inventory system<br/>manual entry, no API"]
+    end
+
+    UI1 --> RP
+    UI2 --> RP
+    RP --> WEB
+    WEB --> AUTH
+    WEB --> FORM
+    WEB --> BATCH
+    WEB --> MEAS
+    WEB --> REP
+    WEB --> REL
+    BATCH --> CALC
+    FORM --> CALC
+    REL --> BATCH
+    REL --> NOTI
+    AUTH --> NOTI
+    BATCH --> AUD
+    REL --> AUD
+    FORM --> AUD
+    AUTH --> AUD
+
+    AUTH --> P_REPO
+    FORM --> P_REPO
+    BATCH -- "close: revision + outbox jobs<br/>in one transaction" --> P_REPO
+    MEAS --> P_REPO
+    REL --> P_REPO
+    REP --> P_REPO
+    AUD --> P_REPO
+    MEAS --> P_STO
+    DOC --> P_STO
+    NOTI --> P_MAIL
+
+    A_DB -. "implements" .-> P_REPO
+    A_STO -. "implements" .-> P_STO
+    A_MAIL -. "implements" .-> P_MAIL
+
+    A_DB --> DB
+    A_STO --> OD
+    A_MAIL --> N8N
+    N8N --> EWS
+
+    WK -- "poll jobs" --> P_REPO
+    WK --> DOC
+    WK --> NOTI
+    BK --> DB
+    INV -. "operator types INV batch #, WG, tank" .-> UI2

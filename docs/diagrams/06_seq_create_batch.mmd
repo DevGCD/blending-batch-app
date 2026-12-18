@@ -1,0 +1,34 @@
+%% App_Web Blending - Sequence: create batch and record additions
+%% Version: 1.0 | Date: 2026-11-09 | Owner: Blending Supervisor
+sequenceDiagram
+    autonumber
+    actor S as Blending Supervisor
+    participant UI as Web / PWA
+    participant BATCH as Batch Service
+    participant CALC as Calculation Engine
+    participant DB as PostgreSQL
+
+    S->>UI: New batch (product, sizing input, actual proofs, tank)
+    UI->>BATCH: POST /batches
+    BATCH->>CALC: Calculate with formula version in force
+    CALC-->>BATCH: Theoretical quantities
+    BATCH->>DB: BEGIN transaction
+    BATCH->>DB: Lock product row, read next internal number
+    BATCH->>DB: Insert batch PRODUCT-A-0343, status DRAFT, link formula version
+    BATCH->>DB: Increment product counter
+    BATCH->>DB: COMMIT
+    BATCH-->>UI: Batch created with number and calculated sheet
+    loop Each addition event (several per ingredient, may take several days)
+        S->>UI: Ingredient, quantity, proof (alcohols), optional note
+        UI->>BATCH: POST /batches/{id}/addition-events
+        BATCH->>BATCH: Corrective allowed only for formula alcohols, water or product diluent
+        BATCH->>DB: Save event, status IN_PROGRESS
+        opt An ABV reading was already approved
+            BATCH->>DB: Mark event corrective, reading INVALIDATED
+        end
+        BATCH-->>UI: Show deviation vs theoretical
+    end
+    S->>UI: Enter the inventory system data (INV batch #, WG, tank)
+    UI->>BATCH: PATCH /batches/{id}/whiskey-systems
+    BATCH->>DB: Save
+    BATCH-->>UI: Checklist of pending items for closing

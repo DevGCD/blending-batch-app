@@ -1,0 +1,26 @@
+%% App_Web Blending - Release status (OK to pack), independent from the documentation status
+%% Version: 2.3 | Date: 2026-11-11 | Owner: Blending Supervisor
+stateDiagram-v2
+    [*] --> PENDING: Batch created
+    PENDING --> PENDING: Master Distiller decision Approved recorded
+    PENDING --> AWAITING_ENDORSEMENT: Supervisor approves OK to pack (PIN, documentation CLOSED, documents COMPLETE, MD Approved for this revision)
+    AWAITING_ENDORSEMENT --> APPROVED: Bottling Manager endorsement (PIN, different user)
+    PENDING --> REJECTED: Master Distiller decision Rejected
+    AWAITING_ENDORSEMENT --> REJECTED: Master Distiller decision Rejected
+    AWAITING_ENDORSEMENT --> SUSPENDED: Batch reopened
+    APPROVED --> SUSPENDED: Batch reopened
+    SUSPENDED --> PENDING: New revision closed, documents COMPLETE (approvals repeated)
+    APPROVED --> [*]
+    REJECTED --> [*]
+    note right of APPROVED
+        Email to Production and Quality
+        Decisions stored in BATCH_Release.pdf
+    end note
+    note right of SUSPENDED
+        Previous OK to pack not valid
+        Email to Bottling Manager, Production and Quality
+    end note
+    note right of REJECTED
+        Email to Production and Quality with reason
+        Documentation stays CLOSED
+    end note

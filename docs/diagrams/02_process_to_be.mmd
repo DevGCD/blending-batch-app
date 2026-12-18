@@ -1,0 +1,40 @@
+%% App_Web Blending - Target (TO-BE) digital process
+%% Version: 1.8 | Date: 2026-11-11 | Owner: Blending Supervisor
+flowchart TD
+    A([Planning informs volume to produce]) --> B[Select product in app<br/>formula loaded automatically]
+    B --> C{Sizing mode}
+    C -->|Target WG| D[Enter wine gallons to produce]
+    C -->|Base ingredient| D2[Enter base ingredient qty<br/>e.g. coffee received]
+    D --> E[Enter actual proof of each alcohol]
+    D2 --> E
+    E --> F[App calculates every ingredient<br/>PG from target proof, WG adjusted by actual proof]
+    F --> G[Create batch: app assigns<br/>PRODUCT-0001 consecutive]
+    G --> H[Record additions from phone<br/>draft can span several days]
+    H --> I[Enter the inventory system data<br/>INV batch #, WG, tank]
+    I --> J[Guided capture: each step says<br/>DENSITY & SG or ABV & PROOF<br/>photo + values]
+    J --> J2{Photo legible?}
+    J2 -->|No| J3[Mark illegible, type values<br/>photo is still saved]
+    J2 -->|Yes| K0[Values verified]
+    J3 --> K0
+    K0 --> AB{ABV within target ± 0.3?}
+    AB -->|No - alert, reading stored as REJECTED| AJ[Correct the batch<br/>record addition if any]
+    AJ --> AN[New ABV reading:<br/>new photo or manual correction]
+    AN --> AB
+    AJ -. "addition after approval<br/>invalidates approved ABV" .-> AN
+    AB -->|Yes| T[Generate pre-filled tasting form<br/>for Master Distiller and print]
+    T --> K{Mandatory data complete?}
+    K -->|No| H
+    K -->|Yes| L[Optional: attach signed<br/>tasting form]
+    L --> M[Supervisor signs electronically]
+    M --> N[App generates PDFs:<br/>Batching Record, Log_Batch, Specs, Complete]
+    N --> O[Files saved in<br/>Productos/Product/BATCH/]
+    O --> P[Email summary + link to<br/>Production and Quality]
+    P --> RL[Release: Supervisor records<br/>Master Distiller decision]
+    RL -->|Rejected| RJ[Release REJECTED<br/>email Production + Quality]
+    RL -->|Approved| OK1[Supervisor approves OK to pack<br/>PIN]
+    OK1 --> OK2[Bottling Manager endorsement<br/>PIN]
+    OK2 --> RA[Release APPROVED<br/>email Production + Quality]
+    RA --> Q([Consult and reports from<br/>any device])
+    RJ --> Q
+    P --> R[Optional: attach files after closing<br/>e.g. signed tasting form<br/>no PDF regeneration]
+    R --> O

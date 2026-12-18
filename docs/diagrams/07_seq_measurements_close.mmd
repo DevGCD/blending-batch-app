@@ -1,0 +1,63 @@
+%% App_Web Blending - Sequence: measurements, signature, documents and notification
+%% Version: 2.0 | Date: 2026-11-17 | Owner: Blending Supervisor
+sequenceDiagram
+    autonumber
+    actor S as Blending Supervisor
+    participant UI as Mobile PWA
+    participant MEAS as Measurement Service
+    participant BATCH as Batch Service
+    participant DB as PostgreSQL (outbox)
+    participant WK as Worker
+    participant DOC as Document Generator
+    participant STO as Storage Adapter
+    participant OD as OneDrive (Graph)
+    participant NOTI as Notification Service
+    participant MAIL as n8n + EWS
+    actor PQ as Production + Quality
+
+    UI-->>S: Step label "Reading 1 of 2 - DENSITY & SG" + values to read
+    S->>UI: Take photo of density meter / alcohol analyzer screen
+    alt Photo legible
+        S->>UI: Type or verify only the values of this reading
+        UI->>UI: Consistency checks (no ABV in DENSITY & SG, proof = 2 x ABV)
+    else Photo illegible
+        S->>UI: Mark illegible, type values + short note
+        Note over UI: Photo is saved anyway, source MANUAL - PHOTO ILLEGIBLE
+    end
+    UI->>MEAS: POST /batches/{id}/measurements (kind, values, source, photo)
+    MEAS->>STO: Upload photo
+    STO->>OD: PUT Productos/Product A/PRODUCT-A-0343/images/...
+    OD-->>STO: File id + URL
+    MEAS->>MEAS: Compare with product specs if they exist
+    alt ABV reading outside target ABV ± 0.3
+        MEAS-->>UI: BLOCKING alert (measured, target, accepted range)
+        Note over MEAS: Reading + photo stored as REJECTED (history only, never in PDFs)
+        S->>UI: Correct batch (record addition if any), then new ABV reading: new photo or manual correction
+    else ABV within tolerance or non-ABV reading
+        MEAS-->>UI: Saved, in-app out-of-spec badge if applicable
+    end
+    Note over S,MEAS: Repeat for "Reading 2 of 2 - ABV & PROOF" and optional Brix / pH
+    opt Signed tasting form already available (see sequence 11)
+        S->>UI: Photo or scan of signed form
+        UI->>MEAS: POST attachment (kind = TASTING_FORM_SIGNED)
+    end
+    S->>UI: Sign and close: confirmation + PIN
+    UI->>BATCH: POST /batches/{id}/close
+    BATCH->>BATCH: Verify PIN, validate mandatory items
+    alt Something missing
+        BATCH-->>UI: 422 list of missing items, batch stays open
+    else Complete
+        BATCH->>DB: One transaction: freeze revision + snapshot, signature act (SHA-256), status CLOSED, outbox jobs
+        BATCH-->>UI: Closed. Documents in progress
+        WK->>DB: Take next job (idempotency key = batch + revision + type)
+        WK->>DOC: Render Batching Record, Log_Batch, Specs, Complete PDF
+        WK->>STO: Upload 4 PDFs (overwrite if retried)
+        STO->>OD: PUT files in batch folder
+        OD-->>STO: Item id
+        WK->>DB: Store item id, SHA-256 and size, job DONE
+        WK->>NOTI: Notify job (only after PDFs are DONE)
+        NOTI->>MAIL: Summary + link to batch page
+        MAIL-->>PQ: Email notification
+        WK->>DB: Job DONE, or retry with backoff (max 3), then FAILED + alert
+        UI-->>S: Documents complete, links to PDFs and folder
+    end

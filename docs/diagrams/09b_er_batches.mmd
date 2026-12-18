@@ -1,0 +1,133 @@
+%% App_Web Blending - Logical data model (part B - batch, revisions and signatures)
+%% Version: 2.5 | Date: 2026-11-17 | Owner: Blending Supervisor
+erDiagram
+    USER ||--o{ BATCH : creates
+    USER ||--o| SIGNATURE : "has image"
+    PRODUCT ||--o{ BATCH : produces
+    FORMULA_VERSION ||--o{ BATCH : "is used by"
+    BATCH ||--|{ BATCH_REVISION : "has revisions"
+    BATCH_REVISION ||--o| SIGNATURE_ACT : "signed by"
+    USER ||--o{ SIGNATURE_ACT : signs
+    BATCH ||--o{ NOTIFICATION : triggers
+    BATCH ||--o{ RELEASE_DECISION : "release history"
+    BATCH_REVISION ||--o{ RELEASE_DECISION : "decisions apply to"
+    USER ||--o{ RELEASE_DECISION : records
+    USER ||--o{ AUDIT_LOG : "acts in"
+    DISTRIBUTION_LIST ||--o{ NOTIFICATION : "sent to"
+    BATCH_REVISION ||--o{ OUTBOX_JOB : "queues on close"
+
+    USER {
+        uuid id PK
+        string email UK
+        string full_name
+        string initials
+        string roles "ADMIN, SUPERVISOR, FORMULA_ADMIN, RELEASE_APPROVER, VIEWER (several allowed)"
+        string pin_hash "all roles except VIEWER"
+        bool active
+    }
+    SIGNATURE {
+        uuid id PK
+        uuid user_id FK
+        string image_path
+        datetime uploaded_at
+    }
+    BATCH {
+        uuid id PK
+        string internal_number UK "PRODUCT-A-0343"
+        uuid product_id FK
+        uuid formula_version_id FK
+        string status "documentation status"
+        string release_status "PENDING | AWAITING_ENDORSEMENT | APPROVED | REJECTED | SUSPENDED"
+        datetime released_at
+        string sizing_mode "TARGET_WG | BASE_INGREDIENT | BARREL_DILUTION"
+        int current_revision
+        int content_version "increases on any change to the product"
+        decimal target_wg
+        decimal target_proof
+        decimal calculated_proof
+        decimal measured_final_proof
+        uuid final_measurement_id FK
+        decimal expected_loss_pct
+        string tank
+        string ws_batch_number
+        decimal ws_wine_gallons
+        uuid created_by FK
+        datetime created_at
+        datetime signed_at
+        datetime closed_at
+        string folder_url
+    }
+    BATCH_REVISION {
+        uuid id PK
+        uuid batch_id FK
+        int revision "0, 1, 2..."
+        string reason "mandatory from revision 1"
+        uuid formula_version_id FK "snapshot"
+        uuid spec_version_id FK "snapshot"
+        decimal loss_pct "snapshot"
+        string template_versions "Batching Record, Log_Batch, Specs, tasting form"
+        decimal abv_tolerance "snapshot, 0.3"
+        string documents_status "PENDING | COMPLETE | FAILED"
+        string engine_version
+        json snapshot "canonical JSON (RFC 8785), complete signed data"
+        string snapshot_sha256 "hash signed in SIGNATURE_ACT"
+        datetime created_at
+    }
+    OUTBOX_JOB {
+        uuid id PK
+        uuid batch_revision_id FK
+        string type "RENDER_PDFS | UPLOAD | NOTIFY | RELEASE_PDF"
+        string idempotency_key UK "batch + revision + type"
+        string status "PENDING | RUNNING | SENDING | DONE | FAILED | UNCERTAIN"
+        int attempts
+        datetime next_run_at
+        datetime accepted_at "n8n accepted the email"
+        string last_error
+    }
+    SIGNATURE_ACT {
+        uuid id PK
+        uuid batch_revision_id FK
+        uuid signer_id FK
+        datetime signed_at
+        string confirmation_text
+        string content_sha256
+        bool pin_verified
+    }
+    NOTIFICATION {
+        uuid id PK
+        uuid batch_id FK
+        string event "BATCH_CLOSED | OK_TO_PACK_REQUESTED | RELEASE_APPROVED | RELEASE_REJECTED"
+        string status "SENT | FAILED"
+        int attempts
+        datetime sent_at
+    }
+    DISTRIBUTION_LIST {
+        uuid id PK
+        string name "Production | Quality"
+        string emails
+    }
+    RELEASE_DECISION {
+        uuid id PK
+        uuid batch_id FK
+        uuid batch_revision_id FK "revision it applies to"
+        int content_version "batch content when recorded"
+        string validity "VALID | STALE"
+        string kind "MASTER_DISTILLER | MD_CARRY_OVER | SUPERVISOR_OK_TO_PACK | BOTTLING_ENDORSEMENT | SUSPENSION"
+        string decision "APPROVED | REJECTED"
+        uuid recorded_by FK
+        datetime recorded_at
+        bool pin_verified
+        uuid evidence_attachment_id FK
+        string note
+    }
+    AUDIT_LOG {
+        uuid id PK
+        uuid user_id FK
+        datetime at
+        string action
+        string entity
+        string entity_id
+        string old_value
+        string new_value
+        string reason
+    }

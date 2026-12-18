@@ -1,0 +1,40 @@
+%% App_Web Blending - Deployment view
+%% Version: 2.1 | Date: 2026-12-02 | Owner: Blending Supervisor
+flowchart TB
+    subgraph Users["Users - plant WiFi / mobile data / office"]
+        P["Phone - Supervisor<br/>capture + camera"]
+        D["Desktop - Production / Quality<br/>consult + print"]
+    end
+    subgraph Host["Server (self-hosted)"]
+        subgraph Docker["Docker Compose"]
+            C1["proxy<br/>Caddy/Traefik :443"]
+            C2["app<br/>API + web UI"]
+            C6["worker<br/>same codebase<br/>outbox jobs: PDFs, upload, mail"]
+            C3["db<br/>PostgreSQL 18"]
+            C4["n8n<br/>existing"]
+            C5["backup<br/>nightly pg_dump + file mirror"]
+        end
+        V1[("volume: db data")]
+        V2[("volume: backups<br/>DB dumps + mirror of batch files")]
+    end
+    subgraph MS["Microsoft"]
+        G["Graph API<br/>dedicated Entra app<br/>PENDING IT authorization"]
+        O[("OneDrive now<br/>SharePoint later")]
+        E["EWS company mail<br/>no Exchange Online"]
+    end
+    P -- HTTPS --> C1
+    D -- HTTPS --> C1
+    C1 --> C2
+    C2 --> C3
+    C6 --> C3
+    C6 -- "webhook" --> C4
+    C6 -- "Graph upload" --> G
+    C3 --- V1
+    C5 --> C3
+    C5 --- V2
+    C2 -- "webhook (internal network)" --> C4
+    C4 --> E
+    C2 -- "OAuth2 client credentials" --> G
+    G --> O
+    C5 -. "encrypted DB copy" .-> O
+    O -. "nightly file mirror" .-> C5

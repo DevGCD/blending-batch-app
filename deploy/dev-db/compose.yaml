@@ -1,0 +1,58 @@
+# PostgreSQL de DESARROLLO (solo datos ficticios). No es la base de producción.
+# Se usa junto con provision.sh y un directorio secrets/ (ignorado por Git) con los archivos
+# admin_password, dev_password y test_password. Ver README.md.
+name: appweb-devdb
+
+services:
+  db:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    cpus: "1.0"
+    mem_limit: 768m
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+    secrets:
+      - admin_password
+      - dev_password
+      - test_password
+    ports:
+      # Solo loopback del servidor. Nunca quitar la dirección: la base no debe quedar expuesta en la red.
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - data:/var/lib/postgresql
+      # Solo se ejecuta cuando el volumen está vacío.
+      - ./provision.sh:/docker-entrypoint-initdb.d/provision.sh:ro
+    networks:
+      - internal
+    healthcheck:
+      # Por TCP: el servidor temporal de la inicialización solo escucha en el socket local.
+      # Con usuario y base explícitos: sin ellos pide el rol "root", que no existe, y cada
+      # comprobación deja un FATAL en el registro.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  internal:
+    name: appweb-devdb-net
+    driver: bridge
+
+volumes:
+  data:
+    name: appweb-devdb-data
+
+secrets:
+  admin_password:
+    file: ./secrets/admin_password
+  dev_password:
+    file: ./secrets/dev_password
+  test_password:
+    file: ./secrets/test_password
